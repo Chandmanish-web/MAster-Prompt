@@ -8,16 +8,22 @@ const router = express.Router();
 
 router.use(protect);
 
+const otherUserIdValidator = body('otherUserId')
+	.exists()
+	.withMessage('otherUserId is required')
+	.bail()
+	.custom((value, { req }) => {
+		if (value === 'ai-assistant') {
+			return true;
+		}
+
+		return /^[0-9a-fA-F]{24}$/.test(value) && value.toLowerCase() !== String(req.user.id).toLowerCase();
+	})
+	.withMessage('otherUserId must be a valid user id other than yourself or "ai-assistant"');
+
 router.post(
 	'/',
-	[
-		body('otherUserId')
-			.exists()
-			.withMessage('otherUserId is required')
-			.bail()
-			.custom((value) => value === 'ai-assistant' || /^[0-9a-fA-F]{24}$/.test(value))
-			.withMessage('otherUserId must be a valid user id or "ai-assistant"'),
-	],
+	[otherUserIdValidator],
 	validateRequest,
 	getOrCreateChat
 );
@@ -44,12 +50,7 @@ router.get(
 
 // Export validators for integration tests
 const createChatValidators = [
-  body('otherUserId')
-    .exists()
-    .withMessage('otherUserId is required')
-    .bail()
-    .custom((value) => value === 'ai-assistant' || /^[0-9a-fA-F]{24}$/.test(value))
-    .withMessage('otherUserId must be a valid user id or "ai-assistant"'),
+	otherUserIdValidator,
 ];
 
 const messageValidators = [param('chatId').isMongoId().withMessage('Invalid chat id'), body('text').trim().isLength({ min: 1 }).withMessage('Message text is required')];

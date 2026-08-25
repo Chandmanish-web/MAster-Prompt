@@ -62,7 +62,11 @@ MONGO_URI=your_mongodb_connection_string
 JWT_SECRET=your_secret_key
 PORT=5000
 CLIENT_URL=http://localhost:5173
+GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-2.5-flash-lite
 ```
+
+The chatbot requires `GEMINI_API_KEY` in the server environment. For Docker Compose, add it to the root `.env` file before starting the services; it is passed to the server container and is never included in the frontend build.
 
 Then verify Atlas connectivity:
 

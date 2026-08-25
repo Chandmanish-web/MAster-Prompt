@@ -8,12 +8,31 @@ const getParticipantIds = (userId, otherUserId) => {
   return [new mongoose.Types.ObjectId(userId), normalizedOtherUserId].sort();
 };
 
+const paginateMessages = (messages, limit, cursor) => {
+  const sortedMessages = [...messages].sort((first, second) => new Date(first.sentAt) - new Date(second.sentAt));
+  const cursorIndex = cursor
+    ? sortedMessages.findIndex((message) => message.sentAt.toISOString() === cursor)
+    : sortedMessages.length;
+  const endIndex = cursorIndex === -1 ? sortedMessages.length : cursorIndex;
+  const startIndex = Math.max(0, endIndex - limit);
+  const visibleMessages = sortedMessages.slice(startIndex, endIndex);
+
+  return {
+    messages: visibleMessages,
+    nextCursor: startIndex > 0 ? sortedMessages[startIndex].sentAt.toISOString() : null,
+  };
+};
+
 exports.getOrCreateChat = async (req, res) => {
   try {
     const { otherUserId } = req.body;
 
     if (!otherUserId) {
       return res.status(400).json({ success: false, message: 'otherUserId is required' });
+    }
+
+    if (otherUserId !== 'ai-assistant' && otherUserId.toLowerCase() === req.user.id.toLowerCase()) {
+      return res.status(400).json({ success: false, message: 'You cannot create a chat with yourself' });
     }
 
     const participantIds = getParticipantIds(req.user.id, otherUserId);
@@ -92,23 +111,12 @@ exports.getChatHistory = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Chat not found' });
     }
 
-    const messages = [...chat.messages].sort((a, b) => new Date(a.sentAt) - new Date(b.sentAt));
-
-    let startIndex = messages.length - limit;
-    if (cursor) {
-      const cursorIndex = messages.findIndex((message) => message.sentAt.toISOString() === cursor);
-      if (cursorIndex !== -1) {
-        startIndex = cursorIndex;
-      }
-    }
-
-    const visibleMessages = messages.slice(Math.max(0, startIndex));
-    const nextCursor = visibleMessages.length > 0 && startIndex + visibleMessages.length < messages.length
-      ? visibleMessages[0].sentAt.toISOString()
-      : null;
+    const { messages: visibleMessages, nextCursor } = paginateMessages(chat.messages, limit, cursor);
 
     res.status(200).json({ success: true, messages: visibleMessages, nextCursor });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message || 'Unable to fetch chat history' });
   }
 };
+
+exports.paginateMessages = paginateMessages;

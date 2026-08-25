@@ -30,9 +30,8 @@ const createIndexes = async () => {
     await Leave.collection.createIndex({ approverId: 1 });
 
     // Chat indexes
-    await Chat.collection.createIndex({ conversationId: 1, createdAt: -1 });
-    await Chat.collection.createIndex({ senderId: 1 });
-    await Chat.collection.createIndex({ createdAt: 1 });
+    await Chat.collection.createIndex({ participants: 1, updatedAt: -1 });
+    await Chat.collection.createIndex({ 'messages.sender': 1 });
 
     console.log('✓ Database indexes created successfully');
   } catch (error) {
